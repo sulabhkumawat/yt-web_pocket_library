@@ -1,0 +1,126 @@
+import { ExternalLink, Trash2, PlayCircle } from 'lucide-react'
+import { CATEGORIES } from '../lib/categories'
+
+function getYoutubeThumbnail(url) {
+  try {
+    const u = new URL(url)
+    let videoId = u.searchParams.get('v')
+    if (!videoId && u.hostname === 'youtu.be') {
+      videoId = u.pathname.slice(1)
+    }
+    if (videoId) return `https://img.youtube.com/vi/${videoId}/mqdefault.jpg`
+  } catch {
+    // invalid url
+  }
+  return null
+}
+
+export default function YoutubeCard({ item, onDelete }) {
+  const thumb = getYoutubeThumbnail(item.url)
+  const date = new Date(item.created_at).toLocaleDateString('en-US', {
+    year: 'numeric', month: 'short', day: 'numeric',
+  })
+  const category = item.category ? CATEGORIES.find((c) => c.id === item.category) : null
+
+  return (
+    <div
+      className="card-yt group rounded-2xl overflow-hidden flex flex-col transition-all duration-300 hover:-translate-y-1"
+      style={{ background: '#111119', border: '1px solid rgba(255,255,255,0.07)' }}
+    >
+      {thumb ? (
+        <a
+          href={item.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="relative overflow-hidden block"
+          style={{ aspectRatio: '16/9' }}
+        >
+          <img
+            src={thumb}
+            alt="thumbnail"
+            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
+          {/* Play overlay on hover */}
+          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+            <div
+              className="w-14 h-14 rounded-full flex items-center justify-center"
+              style={{
+                background: 'rgba(0,0,0,0.6)',
+                backdropFilter: 'blur(6px)',
+                border: '2px solid rgba(255,255,255,0.2)',
+              }}
+            >
+              <PlayCircle size={26} style={{ color: 'white' }} />
+            </div>
+          </div>
+          <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-end justify-between">
+            <span
+              className="flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full"
+              style={{ background: 'rgba(220,0,0,0.88)', color: '#fff', backdropFilter: 'blur(4px)' }}
+            >
+              <PlayCircle size={11} /> YouTube
+            </span>
+            {category && (
+              <span
+                className="text-xs font-semibold px-2.5 py-1 rounded-full"
+                style={{ background: `${category.color}cc`, color: '#fff', backdropFilter: 'blur(4px)' }}
+              >
+                {category.label}
+              </span>
+            )}
+          </div>
+        </a>
+      ) : (
+        <div
+          className="relative flex items-center justify-center"
+          style={{ aspectRatio: '16/9', background: 'linear-gradient(135deg, #0d0d14, #14141e)' }}
+        >
+          <PlayCircle size={36} style={{ color: '#ef4444', opacity: 0.18 }} />
+          {category && (
+            <span
+              className="absolute bottom-2.5 right-2.5 text-xs font-semibold px-2.5 py-1 rounded-full"
+              style={{ background: `${category.color}dd`, color: '#fff' }}
+            >
+              {category.label}
+            </span>
+          )}
+        </div>
+      )}
+
+      <div className="p-4 flex flex-col gap-2 flex-1">
+        <p className="text-sm leading-relaxed flex-1 line-clamp-2" style={{ color: '#94a3b8' }}>
+          {item.description || <span style={{ color: '#2d3a4a', fontStyle: 'italic' }}>No description</span>}
+        </p>
+        <div
+          className="flex items-center justify-between pt-2.5 mt-auto"
+          style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}
+        >
+          <span className="text-xs" style={{ color: '#2d3a4a' }}>{date}</span>
+          <div className="flex items-center gap-0.5">
+            <a
+              href={item.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="p-1.5 rounded-lg transition-all"
+              style={{ color: '#3d4a5c' }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.08)'; e.currentTarget.style.color = '#e2e8f0' }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#3d4a5c' }}
+            >
+              <ExternalLink size={14} />
+            </a>
+            <button
+              onClick={() => onDelete(item.id)}
+              className="p-1.5 rounded-lg transition-all"
+              style={{ color: '#3d4a5c' }}
+              onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(239,68,68,0.12)'; e.currentTarget.style.color = '#f87171' }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#3d4a5c' }}
+            >
+              <Trash2 size={14} />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
