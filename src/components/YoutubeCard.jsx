@@ -15,12 +15,13 @@ function getYoutubeThumbnail(url) {
   return null
 }
 
-export default function YoutubeCard({ item, onDelete }) {
+export default function YoutubeCard({ item, onDelete, userId }) {
   const thumb = getYoutubeThumbnail(item.url)
   const date = new Date(item.created_at).toLocaleDateString('en-US', {
     year: 'numeric', month: 'short', day: 'numeric',
   })
   const category = item.category ? CATEGORIES.find((c) => c.id === item.category) : null
+  const isOwner = item.user_id === userId
 
   return (
     <div
@@ -41,7 +42,6 @@ export default function YoutubeCard({ item, onDelete }) {
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-          {/* Play overlay on hover */}
           <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
             <div
               className="w-14 h-14 rounded-full flex items-center justify-center"
@@ -104,20 +104,22 @@ export default function YoutubeCard({ item, onDelete }) {
               rel="noopener noreferrer"
               className="p-1.5 rounded-lg transition-all"
               style={{ color: '#3d4a5c' }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.08)'; e.currentTarget.style.color = '#e2e8f0' }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#3d4a5c' }}
+              onMouseEnter={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.08)'; e.currentTarget.style.color = '#e2e8f0' }}
+              onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#3d4a5c' }}
             >
               <ExternalLink size={14} />
             </a>
-            <button
-              onClick={() => onDelete(item.id)}
-              className="p-1.5 rounded-lg transition-all"
-              style={{ color: '#3d4a5c' }}
-              onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(239,68,68,0.12)'; e.currentTarget.style.color = '#f87171' }}
-              onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#3d4a5c' }}
-            >
-              <Trash2 size={14} />
-            </button>
+            {isOwner && (
+              <button
+                onClick={() => onDelete(item.id)}
+                className="p-1.5 rounded-lg transition-all"
+                style={{ color: '#3d4a5c' }}
+                onMouseEnter={e => { e.currentTarget.style.background = 'rgba(239,68,68,0.12)'; e.currentTarget.style.color = '#f87171' }}
+                onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#3d4a5c' }}
+              >
+                <Trash2 size={14} />
+              </button>
+            )}
           </div>
         </div>
       </div>
