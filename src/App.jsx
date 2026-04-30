@@ -7,6 +7,7 @@ import WebsiteCard from './components/WebsiteCard'
 import Modal from './components/Modal'
 import AddForm from './components/AddForm'
 import EditForm from './components/EditForm'
+import CommentsModal from './components/CommentsModal'
 import EmptyState from './components/EmptyState'
 import Toast from './components/Toast'
 import AuthForm from './components/AuthForm'
@@ -43,6 +44,8 @@ export default function App() {
   const [showSortMenu, setShowSortMenu] = useState(false)
   const [selectedIds, setSelectedIds] = useState(new Set())
   const [editingItem, setEditingItem] = useState(null)
+  const [commentingItem, setCommentingItem] = useState(null)
+  const [commentCounts, setCommentCounts] = useState({})
 
   // ── AUTH ──────────────────────────────────────────────
   useEffect(() => {
@@ -68,11 +71,27 @@ export default function App() {
       supabase.from('websites').select('*').order('created_at', { ascending: false }),
     ])
 
+    let ytData = [], wsData = []
+
     if (ytRes.error) setError(ytRes.error.message)
-    else setYoutubeLinks(ytRes.data)
+    else { ytData = ytRes.data; setYoutubeLinks(ytRes.data) }
 
     if (wsRes.error) setError(wsRes.error.message)
-    else setWebsites(wsRes.data)
+    else { wsData = wsRes.data; setWebsites(wsRes.data) }
+
+    const allIds = [...ytData, ...wsData].map(i => i.id)
+    if (allIds.length) {
+      const { data: countsData } = await supabase
+        .from('comments')
+        .select('content_id')
+        .in('content_id', allIds)
+
+      const counts = {}
+      countsData?.forEach(row => {
+        counts[row.content_id] = (counts[row.content_id] || 0) + 1
+      })
+      setCommentCounts(counts)
+    }
 
     setLoading(false)
   }, [])
@@ -468,6 +487,8 @@ export default function App() {
                   onSelect={() => toggleSelect(item.id)}
                   onEdit={(i) => setEditingItem({ item: i, type: 'youtube' })}
                   onDelete={(id) => handleDelete(id, 'youtube')}
+                  onComment={() => setCommentingItem({ item, type: 'youtube' })}
+                  commentCount={commentCounts[item.id] || 0}
                 />
               ) : (
                 <WebsiteCard
@@ -478,6 +499,8 @@ export default function App() {
                   onSelect={() => toggleSelect(item.id)}
                   onEdit={(i) => setEditingItem({ item: i, type: 'websites' })}
                   onDelete={(id) => handleDelete(id, 'websites')}
+                  onComment={() => setCommentingItem({ item, type: 'website' })}
+                  commentCount={commentCounts[item.id] || 0}
                 />
               )
             )}
@@ -531,6 +554,17 @@ export default function App() {
             loading={saving}
           />
         </Modal>
+      )}
+
+      {/* COMMENTS MODAL */}
+      {commentingItem && (
+        <CommentsModal
+          item={commentingItem.item}
+          type={commentingItem.type}
+          user={user}
+          onClose={() => setCommentingItem(null)}
+          onCountChange={(id, count) => setCommentCounts(prev => ({ ...prev, [id]: count }))}
+        />
       )}
 
       {/* TOAST */}

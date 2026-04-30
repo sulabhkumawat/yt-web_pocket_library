@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ExternalLink, Trash2, PlayCircle, User, Copy, Check, Pencil } from 'lucide-react'
+import { ExternalLink, Trash2, PlayCircle, User, Copy, Check, Pencil, MessageCircle } from 'lucide-react'
 import { CATEGORIES } from '../lib/categories'
 
 function getYoutubeThumbnail(url) {
@@ -16,8 +16,13 @@ function getYoutubeThumbnail(url) {
   return null
 }
 
-export default function YoutubeCard({ item, onDelete, onEdit, userId, isSelected, onSelect }) {
+export default function YoutubeCard({ item, onDelete, onEdit, onComment, userId, isSelected, onSelect, commentCount }) {
   const [copied, setCopied] = useState(false)
+  const [expanded, setExpanded] = useState(false)
+
+  const LIMIT = 120
+  const desc = item.description || ''
+  const isLong = desc.length > LIMIT
 
   const thumb = getYoutubeThumbnail(item.url)
   const date = new Date(item.created_at).toLocaleDateString('en-US', {
@@ -119,9 +124,25 @@ export default function YoutubeCard({ item, onDelete, onEdit, userId, isSelected
       )}
 
       <div className="p-4 flex flex-col gap-2 flex-1">
-        <p className="text-sm leading-relaxed flex-1 line-clamp-2" style={{ color: '#94a3b8' }}>
-          {item.description || <span style={{ color: '#2d3a4a', fontStyle: 'italic' }}>No description</span>}
-        </p>
+        <div className="flex-1">
+          <p className="text-sm leading-relaxed" style={{ color: '#94a3b8' }}>
+            {desc
+              ? (expanded ? desc : desc.slice(0, LIMIT) + (isLong ? '…' : ''))
+              : <span style={{ color: '#2d3a4a', fontStyle: 'italic' }}>No description</span>
+            }
+          </p>
+          {isLong && (
+            <button
+              onClick={() => setExpanded(p => !p)}
+              className="text-xs mt-1 transition-all"
+              style={{ color: '#6366f1' }}
+              onMouseEnter={e => e.currentTarget.style.color = '#a5b4fc'}
+              onMouseLeave={e => e.currentTarget.style.color = '#6366f1'}
+            >
+              {expanded ? 'See less' : 'See more'}
+            </button>
+          )}
+        </div>
         {item.saved_by && (
           <div className="flex items-center gap-1.5">
             <User size={10} style={{ color: '#4f46e5' }} />
@@ -132,7 +153,17 @@ export default function YoutubeCard({ item, onDelete, onEdit, userId, isSelected
           className="flex items-center justify-between pt-2.5 mt-auto"
           style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}
         >
-          <span className="text-xs" style={{ color: '#2d3a4a' }}>{date}</span>
+          <button
+            onClick={onComment}
+            className="flex items-center gap-1 px-2 py-1 rounded-lg transition-all"
+            style={{ color: commentCount > 0 ? '#6366f1' : '#3d4a5c' }}
+            title="Comments"
+            onMouseEnter={e => { e.currentTarget.style.background = 'rgba(99,102,241,0.1)'; e.currentTarget.style.color = '#818cf8' }}
+            onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = commentCount > 0 ? '#6366f1' : '#3d4a5c' }}
+          >
+            <MessageCircle size={13} />
+            {commentCount > 0 && <span className="text-xs font-medium">{commentCount}</span>}
+          </button>
           <div className="flex items-center gap-0.5">
             <button
               onClick={handleCopy}
