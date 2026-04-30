@@ -44,17 +44,32 @@ export default function CommentsModal({ item, type, user, onClose, onCountChange
     if (!text.trim() || submitting) return
     setSubmitting(true)
 
+    const commentText = text.trim()
+
     const { error } = await supabase.from('comments').insert([{
       content_id: item.id,
       content_type: type,
       user_id: user.id,
       saved_by: displayName,
-      comment_text: text.trim(),
+      comment_text: commentText,
     }])
 
     if (!error) {
       setText('')
       await fetchComments()
+
+      // notify the content owner (skip if commenting on own content)
+      if (item.user_id && item.user_id !== user.id) {
+        await supabase.from('notifications').insert([{
+          user_id: item.user_id,
+          actor_name: displayName,
+          content_id: item.id,
+          content_type: type,
+          content_url: item.url,
+          content_desc: item.description || null,
+          comment_text: commentText,
+        }])
+      }
     }
     setSubmitting(false)
   }

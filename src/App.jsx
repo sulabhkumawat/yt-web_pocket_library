@@ -8,6 +8,7 @@ import Modal from './components/Modal'
 import AddForm from './components/AddForm'
 import EditForm from './components/EditForm'
 import CommentsModal from './components/CommentsModal'
+import NotificationsPanel from './components/NotificationsPanel'
 import EmptyState from './components/EmptyState'
 import Toast from './components/Toast'
 import AuthForm from './components/AuthForm'
@@ -46,6 +47,7 @@ export default function App() {
   const [editingItem, setEditingItem] = useState(null)
   const [commentingItem, setCommentingItem] = useState(null)
   const [commentCounts, setCommentCounts] = useState({})
+  const [notifications, setNotifications] = useState([])
 
   // ── AUTH ──────────────────────────────────────────────
   useEffect(() => {
@@ -99,6 +101,33 @@ export default function App() {
   useEffect(() => {
     if (user) fetchAll()
   }, [user, fetchAll])
+
+  // ── NOTIFICATIONS ─────────────────────────────────────
+  useEffect(() => {
+    if (!user) return
+
+    supabase
+      .from('notifications')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(50)
+      .then(({ data }) => { if (data) setNotifications(data) })
+
+    const channel = supabase
+      .channel(`notifs:${user.id}`)
+      .on('postgres_changes', {
+        event: 'INSERT',
+        schema: 'public',
+        table: 'notifications',
+        filter: `user_id=eq.${user.id}`,
+      }, ({ new: notif }) => {
+        setNotifications(prev => [notif, ...prev])
+      })
+      .subscribe()
+
+    return () => supabase.removeChannel(channel)
+  }, [user])
 
   // ── ADD ───────────────────────────────────────────────
   const handleAdd = async ({ url, description, category, isPublic }) => {
@@ -230,6 +259,30 @@ export default function App() {
     }
   }
 
+  const handleMarkAllRead = async () => {
+    setNotifications(prev => prev.map(n => ({ ...n, is_read: true })))
+    await supabase.from('notifications').update({ is_read: true }).eq('user_id', user.id).eq('is_read', false)
+  }
+
+  const handleDeleteNotification = async (id) => {
+    setNotifications(prev => prev.filter(n => n.id !== id))
+    await supabase.from('notifications').delete().eq('id', id)
+  }
+
+  const handleNotificationClick = async (notif) => {
+    if (!notif.is_read) {
+      setNotifications(prev => prev.map(n => n.id === notif.id ? { ...n, is_read: true } : n))
+      await supabase.from('notifications').update({ is_read: true }).eq('id', notif.id)
+    }
+    const type = notif.content_type
+    const list = type === 'youtube' ? youtubeLinks : websites
+    const item = list.find(i => i.id === notif.content_id)
+    if (item) {
+      setActiveTab(type === 'youtube' ? 'youtube' : 'websites')
+      setCommentingItem({ item, type })
+    }
+  }
+
   const toggleSelect = (id) => {
     setSelectedIds(prev => {
       const next = new Set(prev)
@@ -309,6 +362,13 @@ export default function App() {
               </div>
               <span className="text-sm text-zinc-300 max-w-[160px] truncate">{displayName}</span>
             </div>
+
+            <NotificationsPanel
+              notifications={notifications}
+              onMarkAllRead={handleMarkAllRead}
+              onDelete={handleDeleteNotification}
+              onNotificationClick={handleNotificationClick}
+            />
 
             <button
               onClick={handleLogout}

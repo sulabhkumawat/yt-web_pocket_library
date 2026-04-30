@@ -104,7 +104,7 @@ export default function AuthForm() {
               type="text"
               value={username}
               onChange={e => setUsername(e.target.value)}
-              placeholder="e.g. rishab_j"
+              placeholder="e.g. scatpacc"
               required
               autoComplete="username"
               className="w-full px-3.5 py-2.5 rounded-xl text-sm outline-none transition-all"
