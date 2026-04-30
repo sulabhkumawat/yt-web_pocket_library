@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback } from 'react'
-import { Plus, PlayCircle, Globe, BookMarked, X, SlidersHorizontal, LogOut, User } from 'lucide-react'
+import { Plus, PlayCircle, Globe, BookMarked, X, SlidersHorizontal, LogOut, User, Search, Trash2, ChevronDown } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import { CATEGORIES } from './lib/categories'
 import YoutubeCard from './components/YoutubeCard'
 import WebsiteCard from './components/WebsiteCard'
 import Modal from './components/Modal'
 import AddForm from './components/AddForm'
+import EditForm from './components/EditForm'
 import EmptyState from './components/EmptyState'
 import Toast from './components/Toast'
 import AuthForm from './components/AuthForm'
@@ -13,6 +14,13 @@ import AuthForm from './components/AuthForm'
 const TABS = [
   { id: 'youtube', label: 'YouTube', icon: PlayCircle },
   { id: 'websites', label: 'Websites', icon: Globe },
+]
+
+const SORT_OPTIONS = [
+  { id: 'newest', label: 'Newest first' },
+  { id: 'oldest', label: 'Oldest first' },
+  { id: 'alpha', label: 'A → Z' },
+  { id: 'category', label: 'By category' },
 ]
 
 export default function App() {
@@ -29,6 +37,12 @@ export default function App() {
   const [activeFilter, setActiveFilter] = useState(null)
   const [myOnly, setMyOnly] = useState(false)
   const [error, setError] = useState(null)
+
+  const [searchQuery, setSearchQuery] = useState('')
+  const [sortOrder, setSortOrder] = useState('newest')
+  const [showSortMenu, setShowSortMenu] = useState(false)
+  const [selectedIds, setSelectedIds] = useState(new Set())
+  const [editingItem, setEditingItem] = useState(null)
 
   // ── AUTH ──────────────────────────────────────────────
   useEffect(() => {
@@ -87,6 +101,26 @@ export default function App() {
     setSaving(false)
   }
 
+  // ── EDIT ──────────────────────────────────────────────
+  const handleEdit = async ({ id, description, category }) => {
+    setSaving(true)
+    const table = editingItem.type === 'youtube' ? 'youtube_links' : 'websites'
+
+    const { error } = await supabase
+      .from(table)
+      .update({ description, category: category || null })
+      .eq('id', id)
+
+    if (error) {
+      setError(error.message)
+    } else {
+      setEditingItem(null)
+      await fetchAll()
+    }
+
+    setSaving(false)
+  }
+
   // ── DELETE + UNDO ─────────────────────────────────────
   const handleDelete = async (id, type) => {
     const table = type === 'youtube' ? 'youtube_links' : 'websites'
@@ -99,6 +133,8 @@ export default function App() {
     } else {
       setWebsites(prev => prev.filter(i => i.id !== id))
     }
+
+    setSelectedIds(prev => { const next = new Set(prev); next.delete(id); return next })
 
     const deletedItem = {
       url: item.url,
@@ -134,17 +170,65 @@ export default function App() {
     })
   }
 
+  // ── BULK DELETE ───────────────────────────────────────
+  const handleBulkDelete = async () => {
+    if (selectedIds.size === 0) return
+    const table = activeTab === 'youtube' ? 'youtube_links' : 'websites'
+    const ids = [...selectedIds]
+
+    if (activeTab === 'youtube') {
+      setYoutubeLinks(prev => prev.filter(i => !selectedIds.has(i.id)))
+    } else {
+      setWebsites(prev => prev.filter(i => !selectedIds.has(i.id)))
+    }
+
+    setSelectedIds(new Set())
+
+    const { error } = await supabase.from(table).delete().in('id', ids)
+    if (error) {
+      setError(error.message)
+      await fetchAll()
+    } else {
+      setToast({ message: `${ids.length} item${ids.length > 1 ? 's' : ''} deleted` })
+    }
+  }
+
+  const toggleSelect = (id) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+  }
+
   const handleLogout = () => supabase.auth.signOut()
 
-  // ── FILTER ────────────────────────────────────────────
+  // ── FILTER + SEARCH + SORT ────────────────────────────
   const currentItems = activeTab === 'youtube' ? youtubeLinks : websites
   const myItems = myOnly ? currentItems.filter(i => i.user_id === user?.id) : currentItems
-  const filtered = activeFilter ? myItems.filter(i => i.category === activeFilter) : myItems
+  const categoryFiltered = activeFilter ? myItems.filter(i => i.category === activeFilter) : myItems
+
+  const q = searchQuery.trim().toLowerCase()
+  const searched = q
+    ? categoryFiltered.filter(i =>
+        i.url.toLowerCase().includes(q) ||
+        (i.description || '').toLowerCase().includes(q)
+      )
+    : categoryFiltered
+
+  const displayItems = [...searched].sort((a, b) => {
+    if (sortOrder === 'oldest') return new Date(a.created_at) - new Date(b.created_at)
+    if (sortOrder === 'alpha') return (a.description || a.url).localeCompare(b.description || b.url)
+    if (sortOrder === 'category') return (a.category || '').localeCompare(b.category || '')
+    return new Date(b.created_at) - new Date(a.created_at)
+  })
 
   const categoryCounts = CATEGORIES.reduce((acc, cat) => {
     acc[cat.id] = myItems.filter(i => i.category === cat.id).length
     return acc
   }, {})
+
+  const activeSortLabel = SORT_OPTIONS.find(o => o.id === sortOrder)?.label
 
   // ── LOADING / AUTH GATE ───────────────────────────────
   if (authLoading) {
@@ -162,7 +246,7 @@ export default function App() {
 
   // ── UI ────────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-[#07070d] text-white">
+    <div className="min-h-screen bg-[#07070d] text-white" onClick={() => setShowSortMenu(false)}>
 
       {/* HEADER */}
       <header className="sticky top-0 z-40 px-8 py-4 border-b border-white/5 backdrop-blur-xl">
@@ -233,7 +317,7 @@ export default function App() {
             return (
               <button
                 key={tab.id}
-                onClick={() => { setActiveTab(tab.id); setActiveFilter(null) }}
+                onClick={() => { setActiveTab(tab.id); setActiveFilter(null); setSelectedIds(new Set()); setSearchQuery('') }}
                 className={`flex items-center gap-2 pb-3 text-sm font-medium transition ${
                   isActive ? 'text-white border-b-2 border-white' : 'text-zinc-500 hover:text-white'
                 }`}
@@ -244,6 +328,66 @@ export default function App() {
               </button>
             )
           })}
+        </div>
+
+        {/* SEARCH + SORT ROW */}
+        <div className="flex items-center gap-3 mb-4">
+          <div
+            className="flex items-center gap-2 flex-1 px-3.5 py-2 rounded-xl"
+            style={{ background: '#111119', border: '1px solid rgba(255,255,255,0.07)' }}
+          >
+            <Search size={14} style={{ color: '#3d4a5c', flexShrink: 0 }} />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              placeholder="Search by URL or description…"
+              className="flex-1 bg-transparent outline-none text-sm"
+              style={{ color: '#e2e8f0' }}
+            />
+            {searchQuery && (
+              <button onClick={() => setSearchQuery('')} className="text-zinc-600 hover:text-zinc-400 transition">
+                <X size={13} />
+              </button>
+            )}
+          </div>
+
+          {/* SORT DROPDOWN */}
+          <div className="relative" onClick={e => e.stopPropagation()}>
+            <button
+              onClick={() => setShowSortMenu(prev => !prev)}
+              className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm transition-all"
+              style={{
+                background: '#111119',
+                border: '1px solid rgba(255,255,255,0.07)',
+                color: '#94a3b8',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {activeSortLabel}
+              <ChevronDown size={13} style={{ color: '#3d4a5c', transform: showSortMenu ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} />
+            </button>
+            {showSortMenu && (
+              <div
+                className="absolute right-0 top-full mt-1.5 z-30 rounded-xl overflow-hidden py-1 w-40"
+                style={{ background: '#16161f', border: '1px solid rgba(255,255,255,0.08)', boxShadow: '0 8px 32px rgba(0,0,0,0.5)' }}
+              >
+                {SORT_OPTIONS.map(opt => (
+                  <button
+                    key={opt.id}
+                    onClick={() => { setSortOrder(opt.id); setShowSortMenu(false) }}
+                    className="w-full text-left px-4 py-2 text-sm transition-all"
+                    style={{
+                      color: sortOrder === opt.id ? '#e2e8f0' : '#71717a',
+                      background: sortOrder === opt.id ? 'rgba(255,255,255,0.05)' : 'transparent',
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* FILTERS */}
@@ -294,6 +438,13 @@ export default function App() {
               {cat.label} ({categoryCounts[cat.id] || 0})
             </button>
           ))}
+
+          {/* RESULT COUNT */}
+          {(searchQuery || activeFilter || sortOrder !== 'newest') && (
+            <span className="ml-auto text-xs" style={{ color: '#3d4a5c' }}>
+              {displayItems.length} result{displayItems.length !== 1 ? 's' : ''}
+            </span>
+          )}
         </div>
 
         {/* CONTENT */}
@@ -303,16 +454,19 @@ export default function App() {
               <div key={i} className="h-56 skeleton" />
             ))}
           </div>
-        ) : filtered.length === 0 ? (
-          <EmptyState message={myOnly ? 'You haven\'t added anything yet' : 'Nothing here yet'} />
+        ) : displayItems.length === 0 ? (
+          <EmptyState message={searchQuery ? `No results for "${searchQuery}"` : myOnly ? "You haven't added anything yet" : 'Nothing here yet'} />
         ) : (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {filtered.map(item =>
+            {displayItems.map(item =>
               activeTab === 'youtube' ? (
                 <YoutubeCard
                   key={item.id}
                   item={item}
                   userId={user.id}
+                  isSelected={selectedIds.has(item.id)}
+                  onSelect={() => toggleSelect(item.id)}
+                  onEdit={(i) => setEditingItem({ item: i, type: 'youtube' })}
                   onDelete={(id) => handleDelete(id, 'youtube')}
                 />
               ) : (
@@ -320,6 +474,9 @@ export default function App() {
                   key={item.id}
                   item={item}
                   userId={user.id}
+                  isSelected={selectedIds.has(item.id)}
+                  onSelect={() => toggleSelect(item.id)}
+                  onEdit={(i) => setEditingItem({ item: i, type: 'websites' })}
                   onDelete={(id) => handleDelete(id, 'websites')}
                 />
               )
@@ -329,10 +486,50 @@ export default function App() {
 
       </main>
 
-      {/* MODAL */}
+      {/* BULK DELETE BAR */}
+      {selectedIds.size > 0 && (
+        <div
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-4 px-5 py-3 rounded-2xl animate-fadeUp"
+          style={{ background: '#16161f', border: '1px solid rgba(255,255,255,0.1)', boxShadow: '0 8px 40px rgba(0,0,0,0.6)' }}
+        >
+          <span className="text-sm font-medium" style={{ color: '#94a3b8' }}>
+            {selectedIds.size} selected
+          </span>
+          <button
+            onClick={() => setSelectedIds(new Set())}
+            className="text-xs px-3 py-1.5 rounded-lg transition"
+            style={{ color: '#71717a', background: 'rgba(255,255,255,0.05)' }}
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleBulkDelete}
+            className="flex items-center gap-2 text-sm font-semibold px-4 py-1.5 rounded-lg transition hover:opacity-90"
+            style={{ background: 'linear-gradient(135deg, #ef4444, #dc2626)', color: '#fff' }}
+          >
+            <Trash2 size={13} />
+            Delete {selectedIds.size}
+          </button>
+        </div>
+      )}
+
+      {/* ADD MODAL */}
       {showModal && (
         <Modal onClose={() => setShowModal(false)}>
           <AddForm type={activeTab} onAdd={handleAdd} loading={saving} />
+        </Modal>
+      )}
+
+      {/* EDIT MODAL */}
+      {editingItem && (
+        <Modal onClose={() => setEditingItem(null)}>
+          <EditForm
+            item={editingItem.item}
+            type={editingItem.type}
+            onEdit={handleEdit}
+            onCancel={() => setEditingItem(null)}
+            loading={saving}
+          />
         </Modal>
       )}
 

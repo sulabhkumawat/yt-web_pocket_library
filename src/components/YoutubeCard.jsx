@@ -1,4 +1,5 @@
-import { ExternalLink, Trash2, PlayCircle, User } from 'lucide-react'
+import { useState } from 'react'
+import { ExternalLink, Trash2, PlayCircle, User, Copy, Check, Pencil } from 'lucide-react'
 import { CATEGORIES } from '../lib/categories'
 
 function getYoutubeThumbnail(url) {
@@ -15,7 +16,9 @@ function getYoutubeThumbnail(url) {
   return null
 }
 
-export default function YoutubeCard({ item, onDelete, userId }) {
+export default function YoutubeCard({ item, onDelete, onEdit, userId, isSelected, onSelect }) {
+  const [copied, setCopied] = useState(false)
+
   const thumb = getYoutubeThumbnail(item.url)
   const date = new Date(item.created_at).toLocaleDateString('en-US', {
     year: 'numeric', month: 'short', day: 'numeric',
@@ -23,11 +26,38 @@ export default function YoutubeCard({ item, onDelete, userId }) {
   const category = item.category ? CATEGORIES.find((c) => c.id === item.category) : null
   const isOwner = item.user_id === userId
 
+  const handleCopy = () => {
+    navigator.clipboard.writeText(item.url)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1500)
+  }
+
   return (
     <div
-      className="card-yt group rounded-2xl overflow-hidden flex flex-col transition-all duration-300 hover:-translate-y-1"
-      style={{ background: '#111119', border: '1px solid rgba(255,255,255,0.07)' }}
+      className="card-yt group relative rounded-2xl overflow-hidden flex flex-col transition-all duration-300 hover:-translate-y-1"
+      style={{
+        background: '#111119',
+        border: isSelected ? '1px solid rgba(239,68,68,0.5)' : '1px solid rgba(255,255,255,0.07)',
+        boxShadow: isSelected ? '0 0 0 2px rgba(239,68,68,0.15)' : 'none',
+      }}
     >
+      {/* Checkbox */}
+      <div
+        className={`absolute top-2.5 left-2.5 z-10 transition-opacity duration-200 ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
+      >
+        <button
+          onClick={onSelect}
+          className="w-5 h-5 rounded-md flex items-center justify-center transition-all"
+          style={{
+            background: isSelected ? '#ef4444' : 'rgba(0,0,0,0.6)',
+            border: isSelected ? '1.5px solid #ef4444' : '1.5px solid rgba(255,255,255,0.3)',
+            backdropFilter: 'blur(4px)',
+          }}
+        >
+          {isSelected && <Check size={11} color="white" strokeWidth={3} />}
+        </button>
+      </div>
+
       {thumb ? (
         <a
           href={item.url}
@@ -104,6 +134,16 @@ export default function YoutubeCard({ item, onDelete, userId }) {
         >
           <span className="text-xs" style={{ color: '#2d3a4a' }}>{date}</span>
           <div className="flex items-center gap-0.5">
+            <button
+              onClick={handleCopy}
+              className="p-1.5 rounded-lg transition-all"
+              style={{ color: copied ? '#10b981' : '#3d4a5c' }}
+              title="Copy link"
+              onMouseEnter={e => { if (!copied) { e.currentTarget.style.background = 'rgba(255,255,255,0.08)'; e.currentTarget.style.color = '#e2e8f0' } }}
+              onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; if (!copied) e.currentTarget.style.color = '#3d4a5c' }}
+            >
+              {copied ? <Check size={14} /> : <Copy size={14} />}
+            </button>
             <a
               href={item.url}
               target="_blank"
@@ -116,15 +156,27 @@ export default function YoutubeCard({ item, onDelete, userId }) {
               <ExternalLink size={14} />
             </a>
             {isOwner && (
-              <button
-                onClick={() => onDelete(item.id)}
-                className="p-1.5 rounded-lg transition-all"
-                style={{ color: '#3d4a5c' }}
-                onMouseEnter={e => { e.currentTarget.style.background = 'rgba(239,68,68,0.12)'; e.currentTarget.style.color = '#f87171' }}
-                onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#3d4a5c' }}
-              >
-                <Trash2 size={14} />
-              </button>
+              <>
+                <button
+                  onClick={() => onEdit(item)}
+                  className="p-1.5 rounded-lg transition-all"
+                  style={{ color: '#3d4a5c' }}
+                  title="Edit"
+                  onMouseEnter={e => { e.currentTarget.style.background = 'rgba(99,102,241,0.12)'; e.currentTarget.style.color = '#818cf8' }}
+                  onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#3d4a5c' }}
+                >
+                  <Pencil size={14} />
+                </button>
+                <button
+                  onClick={() => onDelete(item.id)}
+                  className="p-1.5 rounded-lg transition-all"
+                  style={{ color: '#3d4a5c' }}
+                  onMouseEnter={e => { e.currentTarget.style.background = 'rgba(239,68,68,0.12)'; e.currentTarget.style.color = '#f87171' }}
+                  onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#3d4a5c' }}
+                >
+                  <Trash2 size={14} />
+                </button>
+              </>
             )}
           </div>
         </div>

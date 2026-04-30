@@ -8,10 +8,11 @@ const inputStyle = {
   color: '#f0f0f8',
 }
 
+const toEmail = (username) => `${username.toLowerCase()}@linkvault.local`
+
 export default function AuthForm() {
   const [mode, setMode] = useState('login')
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
+  const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
@@ -23,14 +24,26 @@ export default function AuthForm() {
     setError(null)
     setMessage(null)
 
+    const trimmed = username.trim()
+    if (!/^[a-zA-Z0-9_]+$/.test(trimmed)) {
+      setError('Username can only contain letters, numbers, and underscores.')
+      setLoading(false)
+      return
+    }
+
+    const email = toEmail(trimmed)
+
     if (mode === 'login') {
       const { error } = await supabase.auth.signInWithPassword({ email, password })
-      if (error) setError(error.message)
+      if (error) setError('Invalid username or password.')
     } else {
-      if (!name.trim()) { setError('Please enter your name.'); setLoading(false); return }
-      const { error } = await supabase.auth.signUp({ email, password, options: { data: { name: name.trim() } } })
+      const { error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { data: { name: trimmed } },
+      })
       if (error) setError(error.message)
-      else setMessage('Check your email to confirm your account.')
+      else setMessage('Account created! You can now sign in.')
     }
 
     setLoading(false)
@@ -85,37 +98,15 @@ export default function AuthForm() {
             </p>
           )}
 
-          {mode === 'signup' && (
-            <div>
-              <label className="block text-xs font-semibold mb-1.5 text-zinc-400">Your Name</label>
-              <input
-                type="text"
-                value={name}
-                onChange={e => setName(e.target.value)}
-                placeholder="e.g. Rishab"
-                required={mode === 'signup'}
-                className="w-full px-3.5 py-2.5 rounded-xl text-sm outline-none transition-all"
-                style={inputStyle}
-                onFocus={e => {
-                  e.target.style.borderColor = 'rgba(99,102,241,0.5)'
-                  e.target.style.boxShadow = '0 0 0 3px rgba(99,102,241,0.1)'
-                }}
-                onBlur={e => {
-                  e.target.style.borderColor = 'rgba(255,255,255,0.08)'
-                  e.target.style.boxShadow = 'none'
-                }}
-              />
-            </div>
-          )}
-
           <div>
-            <label className="block text-xs font-semibold mb-1.5 text-zinc-400">Email</label>
+            <label className="block text-xs font-semibold mb-1.5 text-zinc-400">Username</label>
             <input
-              type="email"
-              value={email}
-              onChange={e => setEmail(e.target.value)}
-              placeholder="you@example.com"
+              type="text"
+              value={username}
+              onChange={e => setUsername(e.target.value)}
+              placeholder="e.g. rishab_j"
               required
+              autoComplete="username"
               className="w-full px-3.5 py-2.5 rounded-xl text-sm outline-none transition-all"
               style={inputStyle}
               onFocus={e => {
@@ -138,6 +129,7 @@ export default function AuthForm() {
               placeholder="••••••••"
               required
               minLength={6}
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               className="w-full px-3.5 py-2.5 rounded-xl text-sm outline-none transition-all"
               style={inputStyle}
               onFocus={e => {
