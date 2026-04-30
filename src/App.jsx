@@ -71,9 +71,10 @@ export default function App() {
   const handleAdd = async ({ url, description, category }) => {
     setSaving(true)
     const table = activeTab === 'youtube' ? 'youtube_links' : 'websites'
+    const displayName = user.user_metadata?.name || user.email?.split('@')[0]
 
     const { error } = await supabase.from(table).insert([
-      { url, description, category: category || null, user_id: user.id }
+      { url, description, category: category || null, user_id: user.id, saved_by: displayName }
     ])
 
     if (error) {
@@ -105,6 +106,7 @@ export default function App() {
       category: item.category,
       created_at: item.created_at,
       user_id: item.user_id,
+      saved_by: item.saved_by,
     }
 
     const { error } = await supabase.from(table).delete().eq('id', id)
@@ -155,7 +157,8 @@ export default function App() {
 
   if (!user) return <AuthForm />
 
-  const userInitial = user.email?.[0]?.toUpperCase() ?? '?'
+  const displayName = user.user_metadata?.name || user.email?.split('@')[0]
+  const userInitial = displayName?.[0]?.toUpperCase() ?? '?'
 
   // ── UI ────────────────────────────────────────────────
   return (
@@ -183,7 +186,7 @@ export default function App() {
               <div className="w-6 h-6 rounded-full bg-indigo-600 flex items-center justify-center text-xs font-bold shrink-0">
                 {userInitial}
               </div>
-              <span className="text-sm text-zinc-300 max-w-[160px] truncate">{user.email}</span>
+              <span className="text-sm text-zinc-300 max-w-[160px] truncate">{displayName}</span>
             </div>
 
             <button

@@ -1,4 +1,4 @@
-import { ExternalLink, Trash2, PlayCircle } from 'lucide-react'
+import { ExternalLink, Trash2, PlayCircle, User } from 'lucide-react'
 import { CATEGORIES } from '../lib/categories'
 
 function getYoutubeThumbnail(url) {
@@ -92,6 +92,12 @@ export default function YoutubeCard({ item, onDelete, userId }) {
         <p className="text-sm leading-relaxed flex-1 line-clamp-2" style={{ color: '#94a3b8' }}>
           {item.description || <span style={{ color: '#2d3a4a', fontStyle: 'italic' }}>No description</span>}
         </p>
+        {item.saved_by && (
+          <div className="flex items-center gap-1.5">
+            <User size={10} style={{ color: '#4f46e5' }} />
+            <span className="text-xs" style={{ color: '#6366f1' }}>{item.saved_by}</span>
+          </div>
+        )}
         <div
           className="flex items-center justify-between pt-2.5 mt-auto"
           style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}

@@ -10,6 +10,7 @@ const inputStyle = {
 
 export default function AuthForm() {
   const [mode, setMode] = useState('login')
+  const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
@@ -26,7 +27,8 @@ export default function AuthForm() {
       const { error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) setError(error.message)
     } else {
-      const { error } = await supabase.auth.signUp({ email, password })
+      if (!name.trim()) { setError('Please enter your name.'); setLoading(false); return }
+      const { error } = await supabase.auth.signUp({ email, password, options: { data: { name: name.trim() } } })
       if (error) setError(error.message)
       else setMessage('Check your email to confirm your account.')
     }
@@ -81,6 +83,29 @@ export default function AuthForm() {
             >
               {message}
             </p>
+          )}
+
+          {mode === 'signup' && (
+            <div>
+              <label className="block text-xs font-semibold mb-1.5 text-zinc-400">Your Name</label>
+              <input
+                type="text"
+                value={name}
+                onChange={e => setName(e.target.value)}
+                placeholder="e.g. Rishab"
+                required={mode === 'signup'}
+                className="w-full px-3.5 py-2.5 rounded-xl text-sm outline-none transition-all"
+                style={inputStyle}
+                onFocus={e => {
+                  e.target.style.borderColor = 'rgba(99,102,241,0.5)'
+                  e.target.style.boxShadow = '0 0 0 3px rgba(99,102,241,0.1)'
+                }}
+                onBlur={e => {
+                  e.target.style.borderColor = 'rgba(255,255,255,0.08)'
+                  e.target.style.boxShadow = 'none'
+                }}
+              />
+            </div>
           )}
 
           <div>
