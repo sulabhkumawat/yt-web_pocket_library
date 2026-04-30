@@ -67,8 +67,8 @@ export default function App() {
     setError(null)
 
     const [ytRes, wsRes] = await Promise.all([
-      supabase.from('youtube_links').select('*').order('created_at', { ascending: false }),
-      supabase.from('websites').select('*').order('created_at', { ascending: false }),
+      supabase.from('youtube_links').select('*').or(`is_public.eq.true,user_id.eq.${user.id}`).order('created_at', { ascending: false }),
+      supabase.from('websites').select('*').or(`is_public.eq.true,user_id.eq.${user.id}`).order('created_at', { ascending: false }),
     ])
 
     let ytData = [], wsData = []
@@ -94,20 +94,20 @@ export default function App() {
     }
 
     setLoading(false)
-  }, [])
+  }, [user])
 
   useEffect(() => {
     if (user) fetchAll()
   }, [user, fetchAll])
 
   // ── ADD ───────────────────────────────────────────────
-  const handleAdd = async ({ url, description, category }) => {
+  const handleAdd = async ({ url, description, category, isPublic }) => {
     setSaving(true)
     const table = activeTab === 'youtube' ? 'youtube_links' : 'websites'
     const displayName = user.user_metadata?.name || user.email?.split('@')[0]
 
     const { error } = await supabase.from(table).insert([
-      { url, description, category: category || null, user_id: user.id, saved_by: displayName }
+      { url, description, category: category || null, user_id: user.id, saved_by: displayName, is_public: isPublic ?? true }
     ])
 
     if (error) {
@@ -209,6 +209,24 @@ export default function App() {
       await fetchAll()
     } else {
       setToast({ message: `${ids.length} item${ids.length > 1 ? 's' : ''} deleted` })
+    }
+  }
+
+  // ── PRIVACY TOGGLE ───────────────────────────────────
+  const handleTogglePrivacy = async (id, currentIsPublic, type) => {
+    const table = type === 'youtube' ? 'youtube_links' : 'websites'
+    const setter = type === 'youtube' ? setYoutubeLinks : setWebsites
+
+    setter(prev => prev.map(i => i.id === id ? { ...i, is_public: !currentIsPublic } : i))
+
+    const { error } = await supabase
+      .from(table)
+      .update({ is_public: !currentIsPublic })
+      .eq('id', id)
+
+    if (error) {
+      setError(error.message)
+      setter(prev => prev.map(i => i.id === id ? { ...i, is_public: currentIsPublic } : i))
     }
   }
 
@@ -488,6 +506,7 @@ export default function App() {
                   onEdit={(i) => setEditingItem({ item: i, type: 'youtube' })}
                   onDelete={(id) => handleDelete(id, 'youtube')}
                   onComment={() => setCommentingItem({ item, type: 'youtube' })}
+                  onTogglePrivacy={(id, isPublic) => handleTogglePrivacy(id, isPublic, 'youtube')}
                   commentCount={commentCounts[item.id] || 0}
                 />
               ) : (
@@ -500,6 +519,7 @@ export default function App() {
                   onEdit={(i) => setEditingItem({ item: i, type: 'websites' })}
                   onDelete={(id) => handleDelete(id, 'websites')}
                   onComment={() => setCommentingItem({ item, type: 'website' })}
+                  onTogglePrivacy={(id, isPublic) => handleTogglePrivacy(id, isPublic, 'websites')}
                   commentCount={commentCounts[item.id] || 0}
                 />
               )

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ExternalLink, Trash2, Globe, User, Copy, Check, Pencil, MessageCircle } from 'lucide-react'
+import { ExternalLink, Trash2, Globe, User, Copy, Check, Pencil, MessageCircle, Lock, LockOpen } from 'lucide-react'
 import { CATEGORIES } from '../lib/categories'
 
 function getFavicon(url) {
@@ -9,7 +9,7 @@ function getFavicon(url) {
   } catch { return null }
 }
 
-export default function WebsiteCard({ item, onDelete, onEdit, onComment, userId, isSelected, onSelect, commentCount }) {
+export default function WebsiteCard({ item, onDelete, onEdit, onComment, onTogglePrivacy, userId, isSelected, onSelect, commentCount }) {
   const [copied, setCopied] = useState(false)
   const [expanded, setExpanded] = useState(false)
 
@@ -82,6 +82,14 @@ export default function WebsiteCard({ item, onDelete, onEdit, onComment, userId,
           )}
           <p className="text-sm font-semibold text-white truncate">{hostname}</p>
         </div>
+        {!item.is_public && (
+          <span
+            className="absolute bottom-2.5 left-2.5 flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full"
+            style={{ background: 'rgba(245,158,11,0.88)', color: '#fff', backdropFilter: 'blur(4px)' }}
+          >
+            <Lock size={9} /> Private
+          </span>
+        )}
         {category && (
           <span
             className="absolute bottom-2.5 right-2.5 text-xs font-semibold px-2.5 py-1 rounded-full"
@@ -158,6 +166,16 @@ export default function WebsiteCard({ item, onDelete, onEdit, onComment, userId,
             </a>
             {isOwner && (
               <>
+                <button
+                  onClick={() => onTogglePrivacy(item.id, item.is_public)}
+                  className="p-1.5 rounded-lg transition-all"
+                  style={{ color: !item.is_public ? '#f59e0b' : '#3d4a5c' }}
+                  title={item.is_public ? 'Make private' : 'Make public'}
+                  onMouseEnter={e => { e.currentTarget.style.background = 'rgba(245,158,11,0.1)'; e.currentTarget.style.color = '#f59e0b' }}
+                  onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = !item.is_public ? '#f59e0b' : '#3d4a5c' }}
+                >
+                  {item.is_public ? <LockOpen size={14} /> : <Lock size={14} />}
+                </button>
                 <button
                   onClick={() => onEdit(item)}
                   className="p-1.5 rounded-lg transition-all"

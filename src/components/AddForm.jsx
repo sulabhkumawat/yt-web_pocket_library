@@ -1,19 +1,21 @@
 import { useState } from 'react'
-import { Plus } from 'lucide-react'
+import { Plus, Globe, Lock } from 'lucide-react'
 import { CATEGORIES } from '../lib/categories'
 
 export default function AddForm({ type, onAdd, loading }) {
   const [url, setUrl] = useState('')
   const [description, setDescription] = useState('')
   const [category, setCategory] = useState('')
+  const [isPublic, setIsPublic] = useState(true)
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!url.trim()) return
-    await onAdd({ url: url.trim(), description: description.trim(), category: category || null })
+    await onAdd({ url: url.trim(), description: description.trim(), category: category || null, isPublic })
     setUrl('')
     setDescription('')
     setCategory('')
+    setIsPublic(true)
   }
 
   const accentColor = type === 'youtube' ? '#ef4444' : '#6366f1'
@@ -101,6 +103,35 @@ export default function AddForm({ type, onAdd, loading }) {
             e.target.style.boxShadow = 'none'
           }}
         />
+      </div>
+
+      <div>
+        <label className="block text-xs font-semibold mb-2" style={{ color: '#94a3b8' }}>Visibility</label>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setIsPublic(true)}
+            className="flex items-center justify-center gap-2 flex-1 py-2 px-3 rounded-xl text-sm font-medium transition-all"
+            style={isPublic
+              ? { background: 'rgba(99,102,241,0.15)', border: '1px solid rgba(99,102,241,0.4)', color: '#a5b4fc' }
+              : { background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', color: '#4a5568' }}
+          >
+            <Globe size={13} /> Public
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsPublic(false)}
+            className="flex items-center justify-center gap-2 flex-1 py-2 px-3 rounded-xl text-sm font-medium transition-all"
+            style={!isPublic
+              ? { background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.35)', color: '#fcd34d' }
+              : { background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)', color: '#4a5568' }}
+          >
+            <Lock size={13} /> Private
+          </button>
+        </div>
+        {!isPublic && (
+          <p className="text-xs mt-2" style={{ color: '#78716c' }}>Only you will see this in the feed.</p>
+        )}
       </div>
 
       <button
