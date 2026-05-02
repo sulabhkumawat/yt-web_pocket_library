@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { Plus, PlayCircle, Globe, BookMarked, X, SlidersHorizontal, LogOut, User, Search, Trash2, ChevronDown } from 'lucide-react'
+import { Plus, PlayCircle, Globe, BookMarked, X, SlidersHorizontal, LogOut, User, Search, Trash2, ChevronDown, Users, Eye, EyeOff } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import { CATEGORIES } from './lib/categories'
 import YoutubeCard from './components/YoutubeCard'
@@ -48,6 +48,8 @@ export default function App() {
   const [commentingItem, setCommentingItem] = useState(null)
   const [commentCounts, setCommentCounts] = useState({})
   const [notifications, setNotifications] = useState([])
+  const [hiddenUsers, setHiddenUsers] = useState(new Set())
+  const [showUserFilter, setShowUserFilter] = useState(false)
 
   // ── AUTH ──────────────────────────────────────────────
   useEffect(() => {
@@ -127,6 +129,17 @@ export default function App() {
       .subscribe()
 
     return () => supabase.removeChannel(channel)
+  }, [user])
+
+  // ── HIDDEN USERS (persisted per user) ─────────────────
+  useEffect(() => {
+    if (!user) return
+    try {
+      const stored = JSON.parse(localStorage.getItem(`lv_hidden_${user.id}`) || '[]')
+      setHiddenUsers(new Set(stored))
+    } catch {
+      setHiddenUsers(new Set())
+    }
   }, [user])
 
   // ── ADD ───────────────────────────────────────────────
@@ -291,11 +304,25 @@ export default function App() {
     })
   }
 
+  const toggleHideUser = (userId) => {
+    setHiddenUsers(prev => {
+      const next = new Set(prev)
+      next.has(userId) ? next.delete(userId) : next.add(userId)
+      localStorage.setItem(`lv_hidden_${user.id}`, JSON.stringify([...next]))
+      return next
+    })
+  }
+
   const handleLogout = () => supabase.auth.signOut()
 
   // ── FILTER + SEARCH + SORT ────────────────────────────
   const currentItems = activeTab === 'youtube' ? youtubeLinks : websites
-  const myItems = myOnly ? currentItems.filter(i => i.user_id === user?.id) : currentItems
+
+  // Default community feed: hide own posts + any user-hidden users
+  const myItems = myOnly
+    ? currentItems.filter(i => i.user_id === user?.id)
+    : currentItems.filter(i => i.user_id !== user?.id && !hiddenUsers.has(i.user_id))
+
   const categoryFiltered = activeFilter ? myItems.filter(i => i.category === activeFilter) : myItems
 
   const q = searchQuery.trim().toLowerCase()
@@ -320,6 +347,17 @@ export default function App() {
 
   const activeSortLabel = SORT_OPTIONS.find(o => o.id === sortOrder)?.label
 
+  // All unique non-self users across both tabs (for the user filter dropdown)
+  const uniqueOtherUsers = (() => {
+    const seen = new Map()
+    ;[...youtubeLinks, ...websites].forEach(i => {
+      if (i.user_id !== user?.id && !seen.has(i.user_id)) {
+        seen.set(i.user_id, i.saved_by || 'Unknown')
+      }
+    })
+    return [...seen.entries()].map(([id, name]) => ({ id, name }))
+  })()
+
   // ── LOADING / AUTH GATE ───────────────────────────────
   if (authLoading) {
     return (
@@ -336,7 +374,7 @@ export default function App() {
 
   // ── UI ────────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-[#07070d] text-white" onClick={() => setShowSortMenu(false)}>
+    <div className="min-h-screen bg-[#07070d] text-white" onClick={() => { setShowSortMenu(false); setShowUserFilter(false) }}>
 
       {/* HEADER */}
       <header className="sticky top-0 z-40 px-8 py-4 border-b border-white/5 backdrop-blur-xl">
@@ -449,6 +487,77 @@ export default function App() {
             )}
           </div>
 
+          {/* USERS FILTER */}
+          {!myOnly && uniqueOtherUsers.length > 0 && (
+            <div className="relative" onClick={e => e.stopPropagation()}>
+              <button
+                onClick={() => setShowUserFilter(prev => !prev)}
+                className="flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm transition-all"
+                style={{
+                  background: '#111119',
+                  border: hiddenUsers.size > 0 ? '1px solid rgba(239,68,68,0.25)' : '1px solid rgba(255,255,255,0.07)',
+                  color: hiddenUsers.size > 0 ? '#f87171' : '#94a3b8',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <Users size={13} />
+                {hiddenUsers.size > 0 ? `${hiddenUsers.size} hidden` : 'Users'}
+                <ChevronDown size={13} style={{ color: '#3d4a5c', transform: showUserFilter ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} />
+              </button>
+              {showUserFilter && (
+                <div
+                  className="absolute right-0 top-full mt-1.5 z-30 rounded-xl overflow-hidden py-1 w-52"
+                  style={{ background: '#16161f', border: '1px solid rgba(255,255,255,0.08)', boxShadow: '0 8px 32px rgba(0,0,0,0.5)' }}
+                >
+                  <div className="px-4 py-2.5 flex items-center justify-between" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                    <span className="text-xs font-semibold" style={{ color: '#71717a' }}>Filter by user</span>
+                    {hiddenUsers.size > 0 && (
+                      <button
+                        onClick={() => { setHiddenUsers(new Set()); localStorage.removeItem(`lv_hidden_${user.id}`) }}
+                        className="text-xs transition-all"
+                        style={{ color: '#6366f1' }}
+                        onMouseEnter={e => e.currentTarget.style.color = '#a5b4fc'}
+                        onMouseLeave={e => e.currentTarget.style.color = '#6366f1'}
+                      >
+                        Show all
+                      </button>
+                    )}
+                  </div>
+                  {uniqueOtherUsers.map(({ id, name }) => {
+                    const isHidden = hiddenUsers.has(id)
+                    return (
+                      <button
+                        key={id}
+                        onClick={() => toggleHideUser(id)}
+                        className="w-full flex items-center justify-between px-4 py-2.5 text-xs transition-all"
+                        style={{ color: isHidden ? '#4b5563' : '#94a3b8', background: 'transparent' }}
+                        onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,255,255,0.04)'}
+                        onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <div
+                            className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0"
+                            style={{
+                              background: isHidden ? 'rgba(255,255,255,0.04)' : 'rgba(99,102,241,0.15)',
+                              color: isHidden ? '#4b5563' : '#818cf8',
+                            }}
+                          >
+                            {name?.[0]?.toUpperCase() ?? '?'}
+                          </div>
+                          <span style={{ textDecoration: isHidden ? 'line-through' : 'none' }}>{name}</span>
+                        </div>
+                        {isHidden
+                          ? <EyeOff size={11} style={{ color: '#4b5563' }} />
+                          : <Eye size={11} style={{ color: '#4b5563' }} />
+                        }
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* SORT DROPDOWN */}
           <div className="relative" onClick={e => e.stopPropagation()}>
             <button
@@ -537,7 +646,7 @@ export default function App() {
           ))}
 
           {/* RESULT COUNT */}
-          {(searchQuery || activeFilter || sortOrder !== 'newest') && (
+          {(searchQuery || activeFilter || sortOrder !== 'newest' || hiddenUsers.size > 0) && (
             <span className="ml-auto text-xs" style={{ color: '#3d4a5c' }}>
               {displayItems.length} result{displayItems.length !== 1 ? 's' : ''}
             </span>
@@ -552,7 +661,15 @@ export default function App() {
             ))}
           </div>
         ) : displayItems.length === 0 ? (
-          <EmptyState message={searchQuery ? `No results for "${searchQuery}"` : myOnly ? "You haven't added anything yet" : 'Nothing here yet'} />
+          <EmptyState message={
+            searchQuery
+              ? `No results for "${searchQuery}"`
+              : myOnly
+                ? "You haven't added anything yet"
+                : hiddenUsers.size > 0
+                  ? 'All users are hidden — adjust your user filter'
+                  : 'No community posts yet'
+          } />
         ) : (
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {displayItems.map(item =>
